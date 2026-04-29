@@ -1,4 +1,5 @@
 from typing import List, Tuple
+from datetime import datetime
 
 import pandas as pd
 import plotly.express as px
@@ -36,13 +37,52 @@ def calculate_kpis(data: pd.DataFrame) -> List[float]:
     return [sales_in_m, total_orders, average_sales_per_order, unique_customers]
 
 
+def calculate_monthly_sales(data: pd.DataFrame, year: int, month: int) -> Tuple[float, float]:
+    current_month_data = data[(data['YEAR_ID'] == year) & (data['MONTH_ID'] == month)]
+    current_sales = current_month_data['SALES'].sum()
+    
+    if month == 1:
+        prev_year = year - 1
+        prev_month = 12
+    else:
+        prev_year = year
+        prev_month = month - 1
+    
+    prev_month_data = data[(data['YEAR_ID'] == prev_year) & (data['MONTH_ID'] == prev_month)]
+    prev_sales = prev_month_data['SALES'].sum()
+    
+    return current_sales, prev_sales
+
+
+def display_monthly_comparison(data: pd.DataFrame, year: int, month: int):
+    current_sales, prev_sales = calculate_monthly_sales(data, year, month)
+    
+    if prev_sales > 0:
+        change_percent = ((current_sales - prev_sales) / prev_sales) * 100
+    else:
+        change_percent = 0
+    
+    st.header(f"月度环比分析 ({year}年{month}月)")
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.metric(label="本月销售额", value=f"${current_sales:,.2f}")
+    
+    with col2:
+        st.metric(label="上月销售额", value=f"${prev_sales:,.2f}")
+    
+    with col3:
+        delta_color = "normal" if change_percent >= 0 else "inverse"
+        st.metric(label="环比变化", value=f"{change_percent:.2f}%", delta=f"{change_percent:.2f}%", delta_color=delta_color)
+
+
 def display_kpi_metrics(kpis: List[float], kpi_names: List[str]):
     st.header("KPI Metrics")
     for i, (col, (kpi_name, kpi_value)) in enumerate(zip(st.columns(4), zip(kpi_names, kpis))):
         col.metric(label=kpi_name, value=kpi_value)
 
 
-def display_sidebar(data: pd.DataFrame) -> Tuple[List[str], List[str], List[str]]:
+def display_sidebar(data: pd.DataFrame) -> Tuple[List[str], List[str], List[str], int, int]:
     st.sidebar.markdown(
     """
     <a href="https://twitter.com/cameronjoejones" target="_blank" style="text-decoration: none;">
@@ -63,12 +103,17 @@ def display_sidebar(data: pd.DataFrame) -> Tuple[List[str], List[str], List[str]
     selected_countries = st.sidebar.multiselect("Select Countries", data['COUNTRY'].unique())
 
     selected_statuses = st.sidebar.multiselect("Select Order Statuses", data['STATUS'].unique())
+    
+    st.sidebar.subheader("月度环比分析")
+    years = sorted(data['YEAR_ID'].unique())
+    selected_year = st.sidebar.selectbox("选择年份", years, index=len(years)-1)
+    
+    months = sorted(data[data['YEAR_ID'] == selected_year]['MONTH_ID'].unique())
+    selected_month = st.sidebar.selectbox("选择月份", months, index=len(months)-1)
 
     st.sidebar.info('Created by Cameron Jones')
 
-
-
-    return selected_product_lines, selected_countries, selected_statuses
+    return selected_product_lines, selected_countries, selected_statuses, selected_year, selected_month
 
 
 def display_charts(data: pd.DataFrame):
@@ -107,6 +152,17 @@ def display_charts(data: pd.DataFrame):
         st.write(total_sales_by_product_line)
 
 
+def display_export_button(data: pd.DataFrame):
+    st.subheader("数据导出")
+    csv = data.to_csv(index=False)
+    st.download_button(
+        label="下载筛选后的数据 (CSV)",
+        data=csv,
+        file_name=f"sales_data_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+        mime="text/csv"
+    )
+
+
 def main():
     set_page_config()
 
@@ -114,18 +170,22 @@ def main():
 
     st.title("📊 Sales Dashboard")
 
-    selected_product_lines, selected_countries, selected_statuses = display_sidebar(data)
+    selected_product_lines, selected_countries, selected_statuses, selected_year, selected_month = display_sidebar(data)
 
     filtered_data = data.copy()
     filtered_data = filter_data(filtered_data, 'PRODUCTLINE', selected_product_lines)
     filtered_data = filter_data(filtered_data, 'COUNTRY', selected_countries)
     filtered_data = filter_data(filtered_data, 'STATUS', selected_statuses)
+    
+    display_monthly_comparison(filtered_data, selected_year, selected_month)
 
     kpis = calculate_kpis(filtered_data)
     kpi_names = ["Total Sales", "Total Orders", "Average Sales per Order", "Unique Customers"]
     display_kpi_metrics(kpis, kpi_names)
 
     display_charts(filtered_data)
+    
+    display_export_button(filtered_data)
 
 
 if __name__ == '__main__':

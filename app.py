@@ -82,7 +82,7 @@ def display_kpi_metrics(kpis: List[float], kpi_names: List[str]):
         col.metric(label=kpi_name, value=kpi_value)
 
 
-def display_sidebar(data: pd.DataFrame) -> Tuple[List[str], List[str], List[str], int, int]:
+def display_sidebar(data: pd.DataFrame) -> Tuple[List[str], List[str], List[str], int, int, pd.Timestamp, pd.Timestamp]:
     st.sidebar.markdown(
     """
     <a href="https://twitter.com/cameronjoejones" target="_blank" style="text-decoration: none;">
@@ -113,7 +113,7 @@ def display_sidebar(data: pd.DataFrame) -> Tuple[List[str], List[str], List[str]
 
     st.sidebar.info('Created by Cameron Jones')
 
-    return selected_product_lines, selected_countries, selected_statuses, selected_year, selected_month
+    return selected_product_lines, selected_countries, selected_statuses, selected_year, selected_month, start_date, end_date
 
 
 def display_charts(data: pd.DataFrame):
@@ -170,9 +170,10 @@ def main():
 
     st.title("📊 Sales Dashboard")
 
-    selected_product_lines, selected_countries, selected_statuses, selected_year, selected_month = display_sidebar(data)
+    selected_product_lines, selected_countries, selected_statuses, selected_year, selected_month, start_date, end_date = display_sidebar(data)
 
     filtered_data = data.copy()
+    filtered_data = filtered_data[(filtered_data['ORDERDATE'] >= start_date) & (filtered_data['ORDERDATE'] <= end_date)]
     filtered_data = filter_data(filtered_data, 'PRODUCTLINE', selected_product_lines)
     filtered_data = filter_data(filtered_data, 'COUNTRY', selected_countries)
     filtered_data = filter_data(filtered_data, 'STATUS', selected_statuses)

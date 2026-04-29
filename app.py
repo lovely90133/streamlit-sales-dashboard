@@ -57,10 +57,12 @@ def calculate_monthly_sales(data: pd.DataFrame, year: int, month: int) -> Tuple[
 def display_monthly_comparison(data: pd.DataFrame, year: int, month: int):
     current_sales, prev_sales = calculate_monthly_sales(data, year, month)
     
-    if prev_sales > 0:
+    has_prev_data = prev_sales > 0
+    
+    if has_prev_data:
         change_percent = ((current_sales - prev_sales) / prev_sales) * 100
     else:
-        change_percent = 0
+        change_percent = None
     
     st.header(f"月度环比分析 ({year}年{month}月)")
     col1, col2, col3 = st.columns(3)
@@ -69,11 +71,17 @@ def display_monthly_comparison(data: pd.DataFrame, year: int, month: int):
         st.metric(label="本月销售额", value=f"${current_sales:,.2f}")
     
     with col2:
-        st.metric(label="上月销售额", value=f"${prev_sales:,.2f}")
+        if has_prev_data:
+            st.metric(label="上月销售额", value=f"${prev_sales:,.2f}")
+        else:
+            st.metric(label="上月销售额", value="暂无上月数据")
     
     with col3:
-        delta_color = "normal" if change_percent >= 0 else "inverse"
-        st.metric(label="环比变化", value=f"{change_percent:.2f}%", delta=f"{change_percent:.2f}%", delta_color=delta_color)
+        if has_prev_data and change_percent is not None:
+            delta_color = "normal" if change_percent >= 0 else "inverse"
+            st.metric(label="环比变化", value=f"{change_percent:.2f}%", delta=f"{change_percent:.2f}%", delta_color=delta_color)
+        else:
+            st.metric(label="环比变化", value="暂无上月对比")
 
 
 def display_kpi_metrics(kpis: List[float], kpi_names: List[str]):
